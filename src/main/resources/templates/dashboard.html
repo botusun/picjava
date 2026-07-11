@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<th:block th:replace="~{fragments :: nav}"></th:block>
+
+<main class="container">
+  <div th:replace="~{fragments :: flash}"></div>
+
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Private archive</p>
+      <h1>Contact Sheet</h1>
+    </div>
+    <div class="stats-strip" aria-label="Picture storage summary">
+      <div class="stat">
+        <span class="stat-icon" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="m21 15-5-5L5 21"/>
+          </svg>
+        </span>
+        <span class="stat-body">
+          <span class="stat-value" th:text="${totalCount}"></span>
+          <span class="stat-label">Frames</span>
+        </span>
+      </div>
+      <div class="stat">
+        <span class="stat-icon" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <ellipse cx="12" cy="5" rx="8" ry="3"/>
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>
+          </svg>
+        </span>
+        <span class="stat-body">
+          <span class="stat-value" th:text="${totalSizeLabel}"></span>
+          <span class="stat-label">On disk</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <section class="card upload-section">
+    <div class="section-heading">
+      <h2>Add frames</h2>
+      <span>JPEG · PNG · GIF · WebP</span>
+    </div>
+    <form method="POST" action="/upload" enctype="multipart/form-data" id="uploadForm">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="drop-zone" id="dropZone">
+        <span class="drop-badge" aria-hidden="true">
+          <svg class="drop-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+               fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </span>
+        <p id="dropText">
+          Drop images here, or
+          <label for="fileInput" class="upload-link">browse</label>
+        </p>
+        <p class="drop-hint">Up to 32 MB each &middot; or paste with Ctrl+V</p>
+        <input type="file" id="fileInput" name="picture" accept="image/*" style="display:none" multiple>
+      </div>
+      <div class="upload-queue" id="uploadQueue"></div>
+    </form>
+  </section>
+
+  <section class="pics-section">
+    <h2 class="section-title">
+      All frames
+    </h2>
+
+    <div class="pics-grid" th:if="${!pictures.isEmpty()}">
+      <article class="pic-card" th:each="pic : ${pictures}">
+        <a class="pic-thumb" th:href="@{'/pics/' + ${pic.filename()}}" target="_blank" rel="noopener">
+          <img th:src="@{'/thumb/' + ${pic.filename()}}" th:alt="${pic.origName()}" loading="lazy">
+        </a>
+        <div class="pic-info">
+          <p class="pic-name" th:title="${pic.origName()}" th:text="${pic.origName()}"></p>
+          <p class="pic-meta"><span th:text="${pic.sizeLabel()}"></span><th:block
+              th:if="${!pic.dimensions().isEmpty()}"> &middot; <span th:text="${pic.dimensions()}"></span></th:block><br>
+            <span th:text="${pic.uploadedLabel()}"></span></p>
+          <div class="pic-actions">
+            <button class="btn btn-sm btn-outline"
+                    th:attr="data-filename=${pic.filename()},data-origname=${pic.origName()}"
+                    onclick="showLinkModal(this)">
+              <svg class="btn-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M7 17 17 7"/>
+                <path d="M8 7h9v9"/>
+              </svg>
+              Share
+            </button>
+            <form method="POST" th:action="@{'/delete/' + ${pic.id()}}"
+                  onsubmit="return confirm('Delete this picture?')">
+              <input type="hidden" name="_csrf" th:value="${csrfToken}">
+              <button type="submit" class="btn btn-sm btn-danger">
+                <svg class="btn-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 6h18"/>
+                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                  <path d="M10 11v6"/>
+                  <path d="M14 11v6"/>
+                </svg>
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+      </article>
+    </div>
+    <div class="empty-state" th:if="${pictures.isEmpty()}">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <polyline points="21 15 16 10 5 21"/>
+      </svg>
+      <p>No frames yet. Drop your first image above.</p>
+    </div>
+
+    <nav class="pagination" th:if="${totalPages > 1}">
+      <a th:if="${page > 1}" th:href="@{/dashboard(page=${page - 1})}" class="btn btn-sm btn-outline">&laquo;</a>
+      <a th:each="p : ${pages}" th:href="@{/dashboard(page=${p})}" class="btn btn-sm"
+         th:classappend="${p == page} ? 'btn-primary' : 'btn-outline'" th:text="${p}"></a>
+      <a th:if="${page < totalPages}" th:href="@{/dashboard(page=${page + 1})}" class="btn btn-sm btn-outline">&raquo;</a>
+    </nav>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="linkModal" onclick="handleBackdropClick(event)">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-header">
+      <h3 id="modalTitle">Share frame</h3>
+      <button class="modal-close" onclick="closeLinkModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="embed-list">
+      <div class="embed-row">
+        <span class="embed-label">Markdown</span>
+        <div class="embed-field">
+          <input type="text" class="embed-input" id="embedMarkdown" readonly>
+          <button class="btn btn-sm btn-outline embed-copy" onclick="copyEmbed(this)">Copy</button>
+        </div>
+      </div>
+      <div class="embed-row">
+        <span class="embed-label">BBCode</span>
+        <div class="embed-field">
+          <input type="text" class="embed-input" id="embedBBCode" readonly>
+          <button class="btn btn-sm btn-outline embed-copy" onclick="copyEmbed(this)">Copy</button>
+        </div>
+      </div>
+      <div class="embed-row">
+        <span class="embed-label">HTML</span>
+        <div class="embed-field">
+          <input type="text" class="embed-input" id="embedHTML" readonly>
+          <button class="btn btn-sm btn-outline embed-copy" onclick="copyEmbed(this)">Copy</button>
+        </div>
+      </div>
+      <div class="embed-row">
+        <span class="embed-label">reStructuredText</span>
+        <div class="embed-field">
+          <input type="text" class="embed-input" id="embedRST" readonly>
+          <button class="btn btn-sm btn-outline embed-copy" onclick="copyEmbed(this)">Copy</button>
+        </div>
+      </div>
+      <div class="embed-row">
+        <span class="embed-label">Direct URL</span>
+        <div class="embed-field">
+          <input type="text" class="embed-input" id="embedURL" readonly>
+          <button class="btn btn-sm btn-outline embed-copy" onclick="copyEmbed(this)">Copy</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeLinkModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script th:inline="none">
+const fileInput  = document.getElementById('fileInput');
+const dropZone   = document.getElementById('dropZone');
+const dropText   = document.getElementById('dropText');
+const uploadForm = document.getElementById('uploadForm');
+const uploadQueue = document.getElementById('uploadQueue');
+
+let queue = [];
+let running = false;
+
+function fmtBytes(n) {
+  if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + ' MB';
+  if (n >= 1 << 10) return (n / (1 << 10)).toFixed(1) + ' KB';
+  return n + ' B';
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function addFiles(files) {
+  if (!files.length) return;
+  dropZone.classList.add('has-file');
+  for (const file of files) {
+    const el = document.createElement('div');
+    el.className = 'queue-item';
+    el.innerHTML = `
+      <div class="queue-item-meta">
+        <span class="queue-item-name" title="${esc(file.name)}">${esc(file.name)}</span>
+        <span class="queue-item-size">${fmtBytes(file.size)}</span>
+      </div>
+      <div class="queue-item-track"><div class="queue-item-fill"></div></div>
+      <span class="queue-item-state">Pending</span>`;
+    uploadQueue.appendChild(el);
+    queue.push({ file, el });
+  }
+  syncDropText();
+  if (!running) processQueue();
+}
+
+function syncDropText() {
+  const total  = queue.length;
+  const done   = queue.filter(i => i.done).length;
+  const errors = queue.filter(i => i.error).length;
+  if (done + errors === total) {
+    const addMore = '<label for="fileInput" class="upload-link">add more</label>';
+    dropText.innerHTML = errors
+      ? `${done} uploaded, ${errors} failed — ${addMore}`
+      : `${done} uploaded — ${addMore}`;
+  } else {
+    dropText.innerHTML = `Uploading ${done + 1} of ${total}…`;
+  }
+}
+
+async function processQueue() {
+  running = true;
+  for (const item of queue) {
+    if (item.done || item.error) continue;
+    await uploadItem(item);
+    syncDropText();
+  }
+  running = false;
+  if (queue.some(i => i.done)) setTimeout(() => window.location.reload(), 600);
+}
+
+function uploadItem(item) {
+  return new Promise(resolve => {
+    const fill  = item.el.querySelector('.queue-item-fill');
+    const state = item.el.querySelector('.queue-item-state');
+    state.textContent = 'Uploading…';
+
+    const fd = new FormData(uploadForm);
+    fd.set('picture', item.file, item.file.name);
+
+    const xhr = new XMLHttpRequest();
+    xhr.upload.addEventListener('progress', e => {
+      if (e.lengthComputable) {
+        const pct = Math.round(e.loaded / e.total * 100);
+        fill.style.width = pct + '%';
+        state.textContent = pct + '%';
+      }
+    });
+    xhr.addEventListener('load', () => {
+      item.done = true;
+      item.el.classList.add('done');
+      state.textContent = 'Done';
+      resolve();
+    });
+    xhr.addEventListener('error', () => {
+      item.error = true;
+      item.el.classList.add('error');
+      state.textContent = 'Failed';
+      resolve();
+    });
+    xhr.open('POST', uploadForm.action);
+    xhr.send(fd);
+  });
+}
+
+fileInput.addEventListener('change', () => addFiles(fileInput.files));
+
+dropZone.addEventListener('click', e => {
+  if (e.target !== fileInput && !e.target.classList.contains('upload-link')) fileInput.click();
+});
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  addFiles(e.dataTransfer.files);
+});
+
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.items ?? [])]
+    .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
+    .map(i => i.getAsFile())
+    .filter(Boolean);
+  if (files.length) addFiles(files);
+});
+
+
+function showLinkModal(btn) {
+  const url = `${window.location.origin}/pics/${btn.dataset.filename}`;
+  const alt = btn.dataset.origname;
+  document.getElementById('embedMarkdown').value = `![${alt}](${url})`;
+  document.getElementById('embedBBCode').value   = `[img]${url}[/img]`;
+  document.getElementById('embedHTML').value     = `<img src="${url}" alt="${alt}">`;
+  document.getElementById('embedRST').value      = `.. image:: ${url}`;
+  document.getElementById('embedURL').value      = url;
+  document.querySelectorAll('.embed-copy').forEach(b => {
+    b.textContent = 'Copy';
+    b.classList.remove('copied');
+  });
+  document.getElementById('linkModal').classList.add('open');
+}
+
+function closeLinkModal() {
+  document.getElementById('linkModal').classList.remove('open');
+}
+
+function handleBackdropClick(e) {
+  if (e.target === e.currentTarget) closeLinkModal();
+}
+
+function copyEmbed(btn) {
+  const val = btn.previousElementSibling.value;
+  navigator.clipboard.writeText(val).then(() => {
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  }).catch(() => {
+    prompt('Copy this:', val);
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeLinkModal();
+});
+</script>
+</body>
+</html>

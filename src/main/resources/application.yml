@@ -1,0 +1,34 @@
+server:
+  port: ${PORT:8080}
+  tomcat:
+    # Swallow oversized uploads so the client receives the flash redirect
+    # instead of a connection reset.
+    max-swallow-size: -1
+
+spring:
+  application:
+    name: picjava
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 32MB
+      max-request-size: 33MB
+  datasource:
+    url: jdbc:sqlite:${DATA_DIR:data}/picgo.db
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
+      data-source-properties:
+        journal_mode: WAL
+  sql:
+    init:
+      mode: always
+
+picjava:
+  data-dir: ${DATA_DIR:data}
+  admin-username: ${ADMIN_USERNAME:admin}
+  admin-password: ${ADMIN_PASSWORD:password123}
+  secure-cookies: ${SECURE_COOKIES:false}
+  trusted-proxy: ${TRUSTED_PROXY:}

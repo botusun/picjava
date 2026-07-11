@@ -1,10 +1,13 @@
-package com.voidcode.picjava.web;
+package com.voidcode.picjava.controller;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 import com.voidcode.picjava.config.AppProperties;
 import com.voidcode.picjava.security.ClientIp;
+import com.voidcode.picjava.service.AuthService;
+import com.voidcode.picjava.web.Cookies;
+import com.voidcode.picjava.web.Flash;
 import com.voidcode.picjava.security.LoginRateLimiter;
 import com.voidcode.picjava.store.SessionRepository;
 import jakarta.servlet.http.HttpServletRequest;

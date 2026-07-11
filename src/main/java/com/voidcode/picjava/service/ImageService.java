@@ -1,4 +1,4 @@
-package com.voidcode.picjava.image;
+package com.voidcode.picjava.service;
 
 import java.awt.Color;
 import java.awt.Graphics2D;

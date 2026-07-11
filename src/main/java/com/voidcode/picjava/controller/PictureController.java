@@ -1,4 +1,4 @@
-package com.voidcode.picjava.web;
+package com.voidcode.picjava.controller;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -6,7 +6,10 @@ import java.nio.file.Path;
 import java.time.Instant;
 
 import com.voidcode.picjava.config.AppProperties;
-import com.voidcode.picjava.image.ImageService;
+import com.voidcode.picjava.service.AuthService;
+import com.voidcode.picjava.service.ImageService;
+import com.voidcode.picjava.web.Flash;
+import com.voidcode.picjava.web.UploadException;
 import com.voidcode.picjava.store.Picture;
 import com.voidcode.picjava.store.PictureRepository;
 import com.voidcode.picjava.util.Ids;

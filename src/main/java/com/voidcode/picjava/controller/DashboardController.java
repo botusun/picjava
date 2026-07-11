@@ -1,8 +1,11 @@
-package com.voidcode.picjava.web;
+package com.voidcode.picjava.controller;
 
 import java.util.List;
 
 import com.voidcode.picjava.config.AppProperties;
+import com.voidcode.picjava.service.AuthService;
+import com.voidcode.picjava.web.Cookies;
+import com.voidcode.picjava.web.Flash;
 import com.voidcode.picjava.store.Picture;
 import com.voidcode.picjava.store.PictureRepository;
 import com.voidcode.picjava.util.Formats;

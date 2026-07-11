@@ -1,8 +1,9 @@
-package com.voidcode.picjava.web;
+package com.voidcode.picjava.service;
 
 import java.util.Optional;
 
 import com.voidcode.picjava.config.AppProperties;
+import com.voidcode.picjava.web.Cookies;
 import com.voidcode.picjava.store.SessionRepository;
 import com.voidcode.picjava.store.User;
 import jakarta.servlet.http.HttpServletRequest;

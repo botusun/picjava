@@ -93,4 +93,55 @@ class ImageServiceTest {
         assertThat(decoded.getWidth()).isEqualTo(100);
         assertThat(decoded.getHeight()).isEqualTo(80);
     }
+
+    @Test
+    void thumbnailOfLargeImageKeepsAspectRatio() throws IOException {
+        // Large enough to trigger the subsampled decode path
+        byte[] thumb = images.thumbnailBytes(pngBytes(2000, 1500));
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(thumb));
+        assertThat(decoded.getWidth()).isEqualTo(400);
+        assertThat(decoded.getHeight()).isEqualTo(300);
+    }
+
+    @Test
+    void thumbnailHonorsExifOrientation() throws IOException {
+        byte[] jpeg = jpegWithExifOrientation(800, 500, 6); // 6 = rotate 90° CW
+        byte[] thumb = images.thumbnailBytes(jpeg);
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(thumb));
+        assertThat(decoded.getWidth()).isEqualTo(250);
+        assertThat(decoded.getHeight()).isEqualTo(400);
+    }
+
+    /** Encodes a JPEG and splices in an EXIF APP1 segment with the given orientation. */
+    private static byte[] jpegWithExifOrientation(int width, int height, int orientation) throws IOException {
+        BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream enc = new ByteArrayOutputStream();
+        ImageIO.write(img, "jpg", enc);
+        byte[] jpeg = enc.toByteArray();
+
+        byte[] app1 = {
+                'E', 'x', 'i', 'f', 0, 0,
+                'M', 'M', 0, 42, 0, 0, 0, 8,           // big-endian TIFF header, IFD0 at offset 8
+                0, 1,                                   // one IFD entry
+                0x01, 0x12, 0, 3, 0, 0, 0, 1,           // tag 0x0112 (orientation), type SHORT, count 1
+                0, (byte) orientation, 0, 0,
+                0, 0, 0, 0                              // no next IFD
+        };
+        // Like camera output: SOI, then EXIF APP1 first (replacing the JFIF APP0)
+        int rest = 2;
+        if ((jpeg[2] & 0xFF) == 0xFF && (jpeg[3] & 0xFF) == 0xE0) {
+            rest = 4 + (((jpeg[4] & 0xFF) << 8) | (jpeg[5] & 0xFF));
+        }
+        int len = app1.length + 2;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(0xFF);
+        out.write(0xD8);
+        out.write(0xFF);
+        out.write(0xE1);
+        out.write(len >> 8);
+        out.write(len & 0xFF);
+        out.writeBytes(app1);
+        out.write(jpeg, rest, jpeg.length - rest);
+        return out.toByteArray();
+    }
 }

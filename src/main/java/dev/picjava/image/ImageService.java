@@ -14,10 +14,14 @@ import java.util.Map;
 import java.util.Optional;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
 import net.coobird.thumbnailator.Thumbnails;
+import net.coobird.thumbnailator.util.exif.ExifFilterUtils;
+import net.coobird.thumbnailator.util.exif.ExifUtils;
+import net.coobird.thumbnailator.util.exif.Orientation;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +30,11 @@ public class ImageService {
 
     public static final int THUMB_SIZE = 400;
     private static final float THUMB_QUALITY = 0.85f;
+
+    static {
+        // Decode from memory instead of spooling every stream to a temp file first.
+        ImageIO.setUseCache(false);
+    }
 
     private static final Map<String, MediaType> MEDIA_TYPES = Map.of(
             ".jpg", MediaType.IMAGE_JPEG,
@@ -114,17 +123,13 @@ public class ImageService {
     /**
      * Renders a JPEG thumbnail fitting within 400x400, honoring EXIF orientation.
      * Never enlarges; transparency is flattened onto white.
+     *
+     * <p>Large images are decoded with source subsampling so a hi-res photo never
+     * has to be inflated to full resolution just to be shrunk back down. The
+     * decoded copy is kept at &ge; 2x the target size so quality is unaffected.
      */
     public byte[] thumbnailBytes(byte[] srcData) throws IOException {
-        Dimensions dims = dimensions(srcData);
-        Thumbnails.Builder<? extends java.io.InputStream> builder =
-                Thumbnails.of(new ByteArrayInputStream(srcData)).useExifOrientation(true);
-        if (dims.width() > THUMB_SIZE || dims.height() > THUMB_SIZE) {
-            builder.size(THUMB_SIZE, THUMB_SIZE);
-        } else {
-            builder.scale(1.0);
-        }
-        BufferedImage thumb = builder.asBufferedImage();
+        BufferedImage thumb = decodeAndResize(srcData);
 
         BufferedImage rgb = new BufferedImage(thumb.getWidth(), thumb.getHeight(), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = rgb.createGraphics();
@@ -137,6 +142,50 @@ public class ImageService {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Thumbnails.of(rgb).scale(1.0).outputFormat("jpg").outputQuality(THUMB_QUALITY).toOutputStream(out);
         return out.toByteArray();
+    }
+
+    private BufferedImage decodeAndResize(byte[] srcData) throws IOException {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(srcData))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                throw new IOException("no image reader for data");
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+
+                ImageReadParam param = reader.getDefaultReadParam();
+                int subsampling = Math.max(width, height) / (THUMB_SIZE * 2);
+                if (subsampling > 1) {
+                    param.setSourceSubsampling(subsampling, subsampling, 0, 0);
+                }
+                BufferedImage img = reader.read(0, param);
+
+                if (width > THUMB_SIZE || height > THUMB_SIZE) {
+                    img = Thumbnails.of(img).size(THUMB_SIZE, THUMB_SIZE).asBufferedImage();
+                }
+
+                // The fit box is square, so orienting after the resize yields the
+                // same result as before it, on far fewer pixels.
+                Orientation orientation = exifOrientation(reader);
+                if (orientation != null && orientation != Orientation.TOP_LEFT) {
+                    img = ExifFilterUtils.getFilterForOrientation(orientation).apply(img);
+                }
+                return img;
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    private static Orientation exifOrientation(ImageReader reader) {
+        try {
+            return ExifUtils.getExifOrientation(reader, 0);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public void generateThumbnail(Path uploadDir, String filename, byte[] srcData) throws IOException {

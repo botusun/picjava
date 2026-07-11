@@ -55,20 +55,20 @@ public class PictureController {
                          HttpServletRequest request, HttpServletResponse response) throws IOException {
         AuthService.Auth authInfo = auth.current(request).orElse(null);
         if (authInfo == null) {
-            return "redirect:/login";
+            throw new UploadException(HttpStatus.UNAUTHORIZED, "Session expired — reload and log in");
         }
         if (!authInfo.csrfToken().equals(csrf)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "invalid CSRF token");
+            throw new UploadException(HttpStatus.FORBIDDEN, "Invalid CSRF token — reload the page");
         }
         if (file == null || file.isEmpty()) {
-            return flashRedirect(response, "error", "No file selected", "/dashboard");
+            throw new UploadException(HttpStatus.BAD_REQUEST, "No file selected");
         }
 
         byte[] data = file.getBytes();
         ImageService.ImageType type = images.detectType(data).orElse(null);
         if (type == null) {
-            return flashRedirect(response, "error",
-                    "Only JPEG, PNG, GIF, and WebP images are allowed", "/dashboard");
+            throw new UploadException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Only JPEG, PNG, GIF, and WebP images are allowed");
         }
 
         String id = Ids.newId();
@@ -82,7 +82,7 @@ public class PictureController {
             Files.write(destPath, data);
         } catch (IOException e) {
             log.error("write upload", e);
-            return flashRedirect(response, "error", "Failed to save file", "/dashboard");
+            throw new UploadException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save file");
         }
 
         ImageService.Dimensions dims = images.dimensions(data);
@@ -93,7 +93,7 @@ public class PictureController {
         } catch (DataAccessException e) {
             Files.deleteIfExists(destPath);
             log.error("add picture", e);
-            return flashRedirect(response, "error", "Failed to save picture metadata", "/dashboard");
+            throw new UploadException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save picture metadata");
         }
 
         Thread.ofVirtual().start(() -> {

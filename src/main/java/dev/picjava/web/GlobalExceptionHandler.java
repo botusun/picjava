@@ -1,7 +1,8 @@
 package dev.picjava.web;
 
-import dev.picjava.config.AppProperties;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -9,15 +10,19 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
-    private final AppProperties props;
-
-    public GlobalExceptionHandler(AppProperties props) {
-        this.props = props;
+    @ExceptionHandler(UploadException.class)
+    public ResponseEntity<String> handleUpload(UploadException e) {
+        return plainText(e.status(), e.getMessage());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public String handleMaxUploadSize(HttpServletResponse response) {
-        Flash.set(response, "error", "File too large (max 32 MB)", props.secureCookies());
-        return "redirect:/dashboard";
+    public ResponseEntity<String> handleMaxUploadSize() {
+        return plainText(HttpStatus.PAYLOAD_TOO_LARGE, "File too large (max 32 MB)");
+    }
+
+    private static ResponseEntity<String> plainText(HttpStatus status, String message) {
+        return ResponseEntity.status(status)
+                .contentType(MediaType.TEXT_PLAIN)
+                .body(message);
     }
 }

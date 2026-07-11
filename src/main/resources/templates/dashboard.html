@@ -263,9 +263,22 @@ function uploadItem(item) {
       }
     });
     xhr.addEventListener('load', () => {
-      item.done = true;
-      item.el.classList.add('done');
-      state.textContent = 'Done';
+      if (xhr.status >= 200 && xhr.status < 400) {
+        item.done = true;
+        item.el.classList.add('done');
+        state.textContent = 'Done';
+      } else {
+        item.error = true;
+        item.el.classList.add('error');
+        state.textContent = 'Failed';
+        const ct = xhr.getResponseHeader('Content-Type') || '';
+        const msg = ct.startsWith('text/plain') ? xhr.responseText.trim() : '';
+        if (msg) {
+          const size = item.el.querySelector('.queue-item-size');
+          size.textContent = msg;
+          size.title = msg;
+        }
+      }
       resolve();
     });
     xhr.addEventListener('error', () => {

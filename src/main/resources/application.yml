@@ -1,7 +1,10 @@
 server:
   port: ${PORT:8080}
+  # Honor X-Forwarded-Proto/Host on redirects, but only when the TCP peer is a
+  # private/loopback address (Tomcat RemoteIpValve internal-proxies default).
+  forward-headers-strategy: native
   tomcat:
-    # Swallow oversized uploads so the client receives the flash redirect
+    # Swallow oversized uploads so the client receives the 413 error response
     # instead of a connection reset.
     max-swallow-size: -1
 

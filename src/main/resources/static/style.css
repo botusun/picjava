@@ -523,6 +523,7 @@ button, input { font: inherit; }
 .queue-item.error { border-left-color: var(--danger); }
 .queue-item.error .queue-item-fill { background: var(--danger); }
 .queue-item.error .queue-item-state { color: var(--danger); font-weight: 600; }
+.queue-item.error .queue-item-size { color: var(--danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ─────────────── CONTACT SHEET ─────────────── */
 .pics-section { margin-top: .5rem; }

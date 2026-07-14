@@ -75,7 +75,7 @@ class PicjavaApplicationTests {
 
         mvc.perform(get("/dashboard").cookie(new Cookie("session", token)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Contact Sheet")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("The Collection")));
     }
 
     @Test

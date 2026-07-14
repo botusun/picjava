@@ -9,8 +9,8 @@
 
   <header class="page-header">
     <div>
-      <p class="eyebrow">Private archive</p>
-      <h1>Contact Sheet</h1>
+      <p class="eyebrow">Private collection</p>
+      <h1>The Collection</h1>
     </div>
     <div class="stats-strip" aria-label="Picture storage summary">
       <div class="stat">
@@ -23,7 +23,7 @@
         </span>
         <span class="stat-body">
           <span class="stat-value" th:text="${totalCount}"></span>
-          <span class="stat-label">Frames</span>
+          <span class="stat-label">Works</span>
         </span>
       </div>
       <div class="stat">
@@ -44,7 +44,7 @@
 
   <section class="card upload-section">
     <div class="section-heading">
-      <h2>Add frames</h2>
+      <h2>Add pictures</h2>
       <span>JPEG · PNG · GIF · WebP</span>
     </div>
     <form method="POST" action="/upload" enctype="multipart/form-data" id="uploadForm">
@@ -71,7 +71,7 @@
 
   <section class="pics-section">
     <h2 class="section-title">
-      All frames
+      All works
     </h2>
 
     <div class="pics-grid" th:if="${!pictures.isEmpty()}">
@@ -119,7 +119,7 @@
         <circle cx="8.5" cy="8.5" r="1.5"/>
         <polyline points="21 15 16 10 5 21"/>
       </svg>
-      <p>No frames yet. Drop your first image above.</p>
+      <p>Nothing on the wall yet. Hang your first picture above.</p>
     </div>
 
     <nav class="pagination" th:if="${totalPages > 1}">
@@ -134,7 +134,7 @@
 <div class="modal-backdrop" id="linkModal" onclick="handleBackdropClick(event)">
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
-      <h3 id="modalTitle">Share frame</h3>
+      <h3 id="modalTitle">Share picture</h3>
       <button class="modal-close" onclick="closeLinkModal()" aria-label="Close">&times;</button>
     </div>
     <div class="embed-list">

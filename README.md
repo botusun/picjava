@@ -1,6 +1,6 @@
 # picjava
 
-A self-hosted image hosting web app — a Java 21 / Spring Boot rewrite of [picgo](../picgo). Upload, browse, and delete pictures from a private dashboard with automatic thumbnail generation.
+A self-hosted image hosting web app — a Java 21 / Spring Boot. Upload, browse, and delete pictures from a private dashboard with automatic thumbnail generation.
 
 ## Features
 
@@ -96,7 +96,7 @@ Required repository secrets for deployment: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY
 
 ## Tech stack
 
-- **Java 21** with **Spring Boot 3.5** (Web MVC, Thymeleaf, JDBC)
+- **Java 21** with **Spring Boot 4.1** (Web MVC, Thymeleaf, JDBC)
 - **SQLite** via [sqlite-jdbc](https://github.com/xerial/sqlite-jdbc)
 - **[Thumbnailator](https://github.com/coobird/thumbnailator)** for thumbnail generation and EXIF orientation correction
 - **[TwelveMonkeys ImageIO](https://github.com/haraldk/TwelveMonkeys)** for WebP decoding

@@ -5,11 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PicJava</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#f5f3ee">
+  <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17150f" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
-  <script>(function(){var t=localStorage.getItem('picgo-theme');if(t)document.documentElement.setAttribute('data-theme',t);})();</script>
+  <script>
+  (function () {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var stored = localStorage.getItem('picgo-theme');
+    document.documentElement.setAttribute('data-theme', stored || (mq.matches ? 'dark' : 'light'));
+    // follow OS theme changes until the user picks a theme explicitly
+    mq.addEventListener('change', function (e) {
+      if (!localStorage.getItem('picgo-theme'))
+        document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+    });
+  })();
+  </script>
 </head>
 <body>
 

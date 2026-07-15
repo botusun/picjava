@@ -61,10 +61,8 @@ public class PictureRepository {
 
     /** Deletes the picture and returns its metadata so callers can remove files from disk. */
     public Optional<Picture> deleteById(String id) {
-        Optional<Picture> pic = jdbc.query(
-                "SELECT " + COLUMNS + " FROM pictures WHERE id = ?", MAPPER, id
+        return jdbc.query(
+                "DELETE FROM pictures WHERE id = ? RETURNING " + COLUMNS, MAPPER, id
         ).stream().findFirst();
-        pic.ifPresent(p -> jdbc.update("DELETE FROM pictures WHERE id = ?", id));
-        return pic;
     }
 }

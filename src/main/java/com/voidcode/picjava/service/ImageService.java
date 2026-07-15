@@ -18,6 +18,7 @@ import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
+import com.voidcode.picjava.util.AtomicFiles;
 import net.coobird.thumbnailator.Thumbnails;
 import net.coobird.thumbnailator.util.exif.ExifFilterUtils;
 import net.coobird.thumbnailator.util.exif.ExifUtils;
@@ -79,7 +80,11 @@ public class ImageService {
         return true;
     }
 
-    /** Reads image dimensions from the header without decoding pixels; (0, 0) on failure. */
+    /**
+     * Reads image dimensions from the header without decoding pixels; (0, 0) on failure.
+     * Dimensions are as displayed: width and height are swapped when the EXIF
+     * orientation rotates the image by 90&deg;.
+     */
     public Dimensions dimensions(byte[] data) {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
@@ -89,13 +94,24 @@ public class ImageService {
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in);
-                return new Dimensions(reader.getWidth(0), reader.getHeight(0));
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                return swapsDimensions(exifOrientation(reader))
+                        ? new Dimensions(height, width)
+                        : new Dimensions(width, height);
             } finally {
                 reader.dispose();
             }
         } catch (IOException e) {
             return new Dimensions(0, 0);
         }
+    }
+
+    private static boolean swapsDimensions(Orientation orientation) {
+        return orientation == Orientation.LEFT_TOP
+                || orientation == Orientation.RIGHT_TOP
+                || orientation == Orientation.RIGHT_BOTTOM
+                || orientation == Orientation.LEFT_BOTTOM;
     }
 
     public boolean isValidFilename(String filename) {
@@ -192,6 +208,6 @@ public class ImageService {
         byte[] thumbData = thumbnailBytes(srcData);
         Path tp = thumbPath(uploadDir, filename);
         Files.createDirectories(tp.getParent());
-        Files.write(tp, thumbData);
+        AtomicFiles.write(tp, thumbData);
     }
 }

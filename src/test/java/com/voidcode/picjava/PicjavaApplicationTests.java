@@ -56,15 +56,30 @@ class PicjavaApplicationTests {
 
     @Test
     void wrongCredentialsRedirectBackToLogin() throws Exception {
-        mvc.perform(post("/login").param("username", "admin").param("password", "wrong"))
+        LoginForm form = fetchLoginForm();
+        mvc.perform(post("/login").param("username", "admin").param("password", "wrong")
+                        .param("_csrf", form.csrf()).cookie(form.cookie()))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("/login"));
     }
 
     @Test
-    void loginGrantsSessionAndDashboardAccess() throws Exception {
+    void loginWithoutCsrfTokenIsRejected() throws Exception {
         MvcResult result = mvc.perform(
                         post("/login").param("username", "admin").param("password", "password123"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/login"))
+                .andReturn();
+        assertThat(result.getResponse().getHeaders("Set-Cookie"))
+                .noneMatch(h -> h.startsWith("session="));
+    }
+
+    @Test
+    void loginGrantsSessionAndDashboardAccess() throws Exception {
+        LoginForm form = fetchLoginForm();
+        MvcResult result = mvc.perform(
+                        post("/login").param("username", "admin").param("password", "password123")
+                                .param("_csrf", form.csrf()).cookie(form.cookie()))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("/dashboard"))
                 .andReturn();
@@ -83,5 +98,19 @@ class PicjavaApplicationTests {
         mvc.perform(get("/dashboard"))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("/login"));
+    }
+
+    private record LoginForm(String csrf, Cookie cookie) {
+    }
+
+    /** Loads the login page and extracts the double-submit CSRF token it sets. */
+    private LoginForm fetchLoginForm() throws Exception {
+        MvcResult result = mvc.perform(get("/login")).andExpect(status().isOk()).andReturn();
+        String header = result.getResponse().getHeaders("Set-Cookie").stream()
+                .filter(h -> h.startsWith("login_csrf="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no login_csrf cookie set"));
+        String token = header.substring("login_csrf=".length(), header.indexOf(';'));
+        return new LoginForm(token, new Cookie("login_csrf", token));
     }
 }

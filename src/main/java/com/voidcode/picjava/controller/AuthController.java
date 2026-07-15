@@ -2,10 +2,12 @@ package com.voidcode.picjava.controller;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 
 import com.voidcode.picjava.config.AppProperties;
 import com.voidcode.picjava.security.ClientIp;
 import com.voidcode.picjava.service.AuthService;
+import com.voidcode.picjava.util.Ids;
 import com.voidcode.picjava.web.Cookies;
 import com.voidcode.picjava.web.Flash;
 import com.voidcode.picjava.security.LoginRateLimiter;
@@ -43,6 +45,9 @@ public class AuthController {
         return auth.current(request).isPresent() ? "redirect:/dashboard" : "redirect:/login";
     }
 
+    /** How long the pre-login CSRF cookie (double-submit pattern) stays valid. */
+    private static final Duration LOGIN_CSRF_DURATION = Duration.ofHours(4);
+
     @GetMapping("/login")
     public String loginPage(HttpServletRequest request, HttpServletResponse response, Model model) {
         if (auth.current(request).isPresent()) {
@@ -53,16 +58,35 @@ public class AuthController {
             model.addAttribute("flashType", f.type());
         });
         Cookies.expire(response, Cookies.FLASH_COOKIE, props.secureCookies());
+
+        // Reuse the existing token so the form still works with multiple login tabs open.
+        String loginCsrf = Cookies.value(request, Cookies.LOGIN_CSRF_COOKIE)
+                .filter(v -> !v.isBlank())
+                .orElseGet(Ids::newId);
+        Cookies.set(response, Cookies.LOGIN_CSRF_COOKIE, loginCsrf, LOGIN_CSRF_DURATION,
+                props.secureCookies());
+        model.addAttribute("loginCsrf", loginCsrf);
         return "login";
     }
 
     @PostMapping("/login")
     public String loginPost(@RequestParam(defaultValue = "") String username,
                             @RequestParam(defaultValue = "") String password,
+                            @RequestParam(name = "_csrf", defaultValue = "") String csrf,
                             HttpServletRequest request, HttpServletResponse response) {
         String ip = clientIp.realIp(request);
         if (!limiter.isAllowed(ip)) {
             Flash.set(response, "error", "Too many failed attempts. Try again in 15 minutes.",
+                    props.secureCookies());
+            return "redirect:/login";
+        }
+
+        // Double-submit check: the form token must match the cookie set by GET /login.
+        String cookieCsrf = Cookies.value(request, Cookies.LOGIN_CSRF_COOKIE).orElse("");
+        if (cookieCsrf.isBlank() || !MessageDigest.isEqual(
+                csrf.getBytes(StandardCharsets.UTF_8),
+                cookieCsrf.getBytes(StandardCharsets.UTF_8))) {
+            Flash.set(response, "error", "The form expired — please try again.",
                     props.secureCookies());
             return "redirect:/login";
         }
@@ -78,6 +102,7 @@ public class AuthController {
             SessionRepository.NewSession session = sessions.create(AuthService.ADMIN_USER_ID);
             Cookies.set(response, Cookies.SESSION_COOKIE, session.token(),
                     SessionRepository.SESSION_DURATION, props.secureCookies());
+            Cookies.expire(response, Cookies.LOGIN_CSRF_COOKIE, props.secureCookies());
             return "redirect:/dashboard";
         }
 

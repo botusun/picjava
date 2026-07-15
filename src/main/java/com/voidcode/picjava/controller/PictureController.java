@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.voidcode.picjava.config.AppProperties;
 import com.voidcode.picjava.service.AuthService;
@@ -12,6 +14,7 @@ import com.voidcode.picjava.web.Flash;
 import com.voidcode.picjava.web.UploadException;
 import com.voidcode.picjava.store.Picture;
 import com.voidcode.picjava.store.PictureRepository;
+import com.voidcode.picjava.util.AtomicFiles;
 import com.voidcode.picjava.util.Ids;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,6 +46,12 @@ public class PictureController {
     private final PictureRepository pictures;
     private final AuthService auth;
     private final ImageService images;
+
+    /**
+     * Filenames whose thumbnail generation already failed, so /thumb requests
+     * skip straight to serving the original instead of re-decoding on every hit.
+     */
+    private final Set<String> thumbFailed = ConcurrentHashMap.newKeySet();
 
     public PictureController(AppProperties props, PictureRepository pictures,
                              AuthService auth, ImageService images) {
@@ -82,7 +91,7 @@ public class PictureController {
         Path destPath = uploadDir.resolve(filename);
         try {
             Files.createDirectories(uploadDir);
-            Files.write(destPath, data);
+            AtomicFiles.write(destPath, data);
         } catch (IOException e) {
             log.error("write upload", e);
             throw new UploadException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save file");
@@ -127,6 +136,7 @@ public class PictureController {
 
         Files.deleteIfExists(props.uploadDir().resolve(pic.filename()));
         Files.deleteIfExists(images.thumbPath(props.uploadDir(), pic.filename()));
+        thumbFailed.remove(pic.filename());
         return flashRedirect(response, "success", "Picture deleted", "/dashboard");
     }
 
@@ -159,22 +169,25 @@ public class PictureController {
         if (!Files.isRegularFile(srcPath)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+        if (thumbFailed.contains(filename)) {
+            return serveOriginal(srcPath, filename);
+        }
         byte[] srcData = Files.readAllBytes(srcPath);
 
         byte[] thumbData;
         try {
             thumbData = images.thumbnailBytes(srcData);
         } catch (IOException | RuntimeException e) {
-            // Fall back to serving the original
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
-                    .contentType(images.mediaTypeFor(filename))
-                    .body(new ByteArrayResource(srcData));
+            // Fall back to serving the original; remember the failure so later
+            // requests don't re-decode the same broken image.
+            thumbFailed.add(filename);
+            log.warn("thumbnail file={}", filename, e);
+            return serveOriginal(srcPath, filename);
         }
 
         try {
             Files.createDirectories(thumbPath.getParent());
-            Files.write(thumbPath, thumbData);
+            AtomicFiles.write(thumbPath, thumbData);
         } catch (IOException e) {
             log.warn("write thumbnail file={}", filename, e);
         }
@@ -182,6 +195,14 @@ public class PictureController {
                 .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
                 .contentType(MediaType.IMAGE_JPEG)
                 .body(new ByteArrayResource(thumbData));
+    }
+
+    private ResponseEntity<Resource> serveOriginal(Path srcPath, String filename) throws IOException {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
+                .lastModified(Files.getLastModifiedTime(srcPath).toInstant())
+                .contentType(images.mediaTypeFor(filename))
+                .body(new FileSystemResource(srcPath));
     }
 
     private Path resolveValid(String filename) {

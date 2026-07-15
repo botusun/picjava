@@ -27,6 +27,7 @@
     <div th:replace="~{fragments :: flash}"></div>
 
     <form method="POST" action="/login" class="auth-form">
+      <input type="hidden" name="_csrf" th:value="${loginCsrf}">
       <div class="form-group">
         <label for="username">Username</label>
         <input type="text" id="username" name="username" required autofocus autocomplete="username">

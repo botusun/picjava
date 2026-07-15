@@ -17,6 +17,7 @@ public final class Cookies {
 
     public static final String SESSION_COOKIE = "session";
     public static final String FLASH_COOKIE = "flash";
+    public static final String LOGIN_CSRF_COOKIE = "login_csrf";
 
     private Cookies() {
     }
@@ -29,7 +30,16 @@ public final class Cookies {
         return Arrays.stream(cookies)
                 .filter(c -> c.getName().equals(name))
                 .findFirst()
-                .map(c -> URLDecoder.decode(c.getValue(), StandardCharsets.UTF_8));
+                .flatMap(c -> decode(c.getValue()));
+    }
+
+    /** Treats cookies with malformed percent-encoding as absent rather than erroring. */
+    private static Optional<String> decode(String value) {
+        try {
+            return Optional.of(URLDecoder.decode(value, StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     public static void set(HttpServletResponse response, String name, String value,

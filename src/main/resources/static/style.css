@@ -540,7 +540,7 @@ button, input { font: inherit; color: inherit; }
 .pic-info { padding: .85rem .15rem 0; }
 .pic-name {
   font-family: var(--serif);
-  font-style: italic;
+  font-style: normal;
   font-weight: 450;
   font-size: 1rem;
   white-space: nowrap;

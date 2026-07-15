@@ -94,6 +94,19 @@ class PicjavaApplicationTests {
     }
 
     @Test
+    void unknownPathRendersStyled404Page() throws Exception {
+        mvc.perform(get("/no-such-page"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("404")));
+    }
+
+    @Test
+    void unsupportedMethodStillReturns405() throws Exception {
+        mvc.perform(get("/upload"))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
     void dashboardRedirectsAnonymousToLogin() throws Exception {
         mvc.perform(get("/dashboard"))
                 .andExpect(status().isFound())

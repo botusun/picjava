@@ -58,11 +58,14 @@
             <line x1="12" y1="3" x2="12" y2="15"/>
           </svg>
         </span>
-        <p id="dropText">
-          Drop images here, or
-          <label for="fileInput" class="upload-link">browse</label>
-        </p>
-        <p class="drop-hint">Up to 32 MB each &middot; or paste with Ctrl+V</p>
+        <div class="drop-copy">
+          <p id="dropText">
+            Drop images anywhere, or
+            <label for="fileInput" class="upload-link">browse</label>
+          </p>
+          <p class="drop-hint">Up to 32 MB each &middot; or paste with Ctrl+V</p>
+        </div>
+        <label for="fileInput" class="btn btn-sm btn-outline drop-cta">Choose files</label>
         <input type="file" id="fileInput" name="picture" accept="image/*" style="display:none" multiple>
       </div>
       <div class="upload-queue" id="uploadQueue"></div>
@@ -70,11 +73,19 @@
   </section>
 
   <section class="pics-section">
-    <h2 class="section-title">
-      All works
-    </h2>
+    <div class="pics-header">
+      <h2 class="section-title">All works</h2>
+      <div class="view-toggle" role="group" aria-label="Thumbnail framing" th:if="${!pictures.isEmpty()}">
+        <button type="button" class="view-toggle-btn is-active" data-frame-btn="fit" aria-pressed="true" title="Show full image inside mat">
+          Fit
+        </button>
+        <button type="button" class="view-toggle-btn" data-frame-btn="crop" aria-pressed="false" title="Fill square frame">
+          Crop
+        </button>
+      </div>
+    </div>
 
-    <div class="pics-grid" th:if="${!pictures.isEmpty()}">
+    <div class="pics-grid" id="picsGrid" data-frame="fit" th:if="${!pictures.isEmpty()}">
       <article class="pic-card" th:each="pic : ${pictures}">
         <a class="pic-thumb" th:href="@{'/pics/' + ${pic.filename()}}" target="_blank" rel="noopener">
           <img th:src="@{'/thumb/' + ${pic.filename()}}" th:alt="${pic.origName()}" loading="lazy">
@@ -86,7 +97,7 @@
             <span th:text="${pic.uploadedLabel()}"></span></p>
           <div class="pic-actions">
             <button class="btn btn-sm btn-outline"
-                    th:attr="data-filename=${pic.filename()},data-origname=${pic.origName()}"
+                    th:attr="data-filename=${pic.filename()},data-origname=${pic.origName()},data-size=${pic.sizeLabel()},data-dims=${pic.dimensions()}"
                     onclick="showLinkModal(this)">
               <svg class="btn-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M7 17 17 7"/>
@@ -131,11 +142,35 @@
   </section>
 </main>
 
+<div class="page-drop-overlay" id="pageDropOverlay" aria-hidden="true">
+  <div class="page-drop-frame">
+    <span class="drop-badge" aria-hidden="true">
+      <svg class="drop-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </span>
+    <p class="page-drop-title">Drop to hang in the collection</p>
+    <p class="drop-hint">JPEG · PNG · GIF · WebP &middot; up to 32 MB each</p>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="linkModal" onclick="handleBackdropClick(event)">
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
       <h3 id="modalTitle">Share picture</h3>
       <button class="modal-close" onclick="closeLinkModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-preview">
+      <a class="modal-thumb" id="modalThumbLink" href="#" target="_blank" rel="noopener">
+        <img id="modalThumb" src="" alt="">
+      </a>
+      <div class="modal-preview-info">
+        <p class="modal-preview-name" id="modalName"></p>
+        <p class="modal-preview-meta" id="modalMeta"></p>
+      </div>
     </div>
     <div class="embed-list">
       <div class="embed-row">
@@ -295,7 +330,7 @@ function uploadItem(item) {
 fileInput.addEventListener('change', () => addFiles(fileInput.files));
 
 dropZone.addEventListener('click', e => {
-  if (e.target !== fileInput && !e.target.classList.contains('upload-link')) fileInput.click();
+  if (e.target !== fileInput && !e.target.closest('label[for="fileInput"]')) fileInput.click();
 });
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
@@ -303,6 +338,69 @@ dropZone.addEventListener('drop', e => {
   e.preventDefault();
   dropZone.classList.remove('drag-over');
   addFiles(e.dataTransfer.files);
+});
+
+const pageDropOverlay = document.getElementById('pageDropOverlay');
+let dragDepth = 0;
+
+function hasFiles(e) {
+  return [...(e.dataTransfer?.types ?? [])].includes('Files');
+}
+
+window.addEventListener('dragenter', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  pageDropOverlay.classList.add('open');
+});
+window.addEventListener('dragover', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+});
+window.addEventListener('dragleave', e => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) pageDropOverlay.classList.remove('open');
+});
+window.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  pageDropOverlay.classList.remove('open');
+  dropZone.classList.remove('drag-over');
+  if (e.target !== dropZone && !dropZone.contains(e.target)) {
+    addFiles(e.dataTransfer.files);
+  }
+});
+
+const picsGrid = document.getElementById('picsGrid');
+const frameButtons = document.querySelectorAll('[data-frame-btn]');
+function applyFrameMode(mode) {
+  const next = mode === 'crop' ? 'crop' : 'fit';
+  if (picsGrid) picsGrid.dataset.frame = next;
+  frameButtons.forEach(b => {
+    const active = b.dataset.frameBtn === next;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+}
+if (picsGrid) {
+  applyFrameMode(localStorage.getItem('picjava-frame-mode') || 'fit');
+  frameButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.frameBtn;
+      localStorage.setItem('picjava-frame-mode', mode);
+      applyFrameMode(mode);
+    });
+  });
+}
+
+document.querySelectorAll('.pic-thumb img').forEach(img => {
+  if (img.complete && img.naturalWidth > 0) return;
+  img.classList.add('img-fade');
+  const reveal = () => img.classList.add('is-loaded');
+  img.addEventListener('load', reveal, { once: true });
+  img.addEventListener('error', reveal, { once: true });
 });
 
 document.addEventListener('paste', e => {
@@ -315,8 +413,20 @@ document.addEventListener('paste', e => {
 
 
 function showLinkModal(btn) {
-  const url = `${window.location.origin}/pics/${btn.dataset.filename}`;
+  const filename = btn.dataset.filename;
+  const url = `${window.location.origin}/pics/${filename}`;
   const alt = btn.dataset.origname;
+  const size = btn.dataset.size || '';
+  const dims = btn.dataset.dims || '';
+
+  const thumb = document.getElementById('modalThumb');
+  thumb.src = `/thumb/${filename}`;
+  thumb.alt = alt;
+  document.getElementById('modalThumbLink').href = url;
+  document.getElementById('modalName').textContent = alt;
+  document.getElementById('modalName').title = alt;
+  document.getElementById('modalMeta').textContent = dims ? `${size} · ${dims}` : size;
+
   document.getElementById('embedMarkdown').value = `![${alt}](${url})`;
   document.getElementById('embedBBCode').value   = `[img]${url}[/img]`;
   document.getElementById('embedHTML').value     = `<img src="${url}" alt="${alt}">`;
@@ -328,6 +438,11 @@ function showLinkModal(btn) {
   });
   document.getElementById('linkModal').classList.add('open');
 }
+
+document.querySelectorAll('.embed-input').forEach(input => {
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('click', () => input.select());
+});
 
 function closeLinkModal() {
   document.getElementById('linkModal').classList.remove('open');
